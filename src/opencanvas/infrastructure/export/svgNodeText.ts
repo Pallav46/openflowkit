@@ -82,13 +82,14 @@ export function outlineMarkup(
   const dash = style.dash.length ? ` stroke-dasharray="${style.dash.map(number).join(' ')}"` : '';
   if (sketch) {
     // Flat fill, then the hatch, then the edge strokes over both. A pattern is its own fill: the flat one is dropped.
-    const fillShape = sketch.flood ? `<path d="${pathData(sketch.outline)}" fill="${fill}" stroke="none"${filter}/>` : '';
+    const hasFlatFill = sketch.flood && fill !== 'transparent' && !/^#(?:[0-9a-f]{3}0|[0-9a-f]{6}00)$/i.test(fill);
+    const fillShape = hasFlatFill ? `<path d="${pathData(sketch.outline)}" fill="${fill}" stroke="none"${filter}/>` : '';
     const lines = sketch.hatch.length
       ? `<path data-hatch="${style.fillStyle}" d="${sketch.hatch.map(([from, to]) => `M${number(from.x)} ${number(from.y)} L${number(to.x)} ${number(to.y)}`).join(' ')}" fill="none" stroke="${sketch.ink}" stroke-width="${number(HATCH_WIDTH)}"/>`
       : '';
     const edge = sketch.strokes.map(({ points, closed }) => (closed ? pathData(points) : openPathData(points))).join(' ');
     const open = sketch.strokes.some(({ closed }) => !closed);
-    return fillShape + lines + `<path d="${edge}" fill="none" stroke="${stroke}" stroke-width="${number(style.strokeWidth)}"${open ? ' stroke-linejoin="round"' : ''}${dash}${sketch.flood ? '' : filter}/>`;
+    return fillShape + lines + `<path d="${edge}" fill="none" stroke="${stroke}" stroke-width="${number(style.strokeWidth)}"${open ? ' stroke-linejoin="round"' : ''}${dash}${hasFlatFill ? '' : filter}/>`;
   }
   const rect = outline.length === 4 ? plainRect(outline) : null;
   return rect

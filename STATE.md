@@ -22,7 +22,7 @@ its docs); `src/agent/plugin.test.ts` fails on drift. Merge the bump only when r
 smoke the MCP Worker, push `mcp-vX.Y.Z` (registry), then the app tag `vX.Y.Z` (its Action pins the new CLI).
 
 ## Shipped in this cycle
-- DSL families, diagram import, headless ELK, encrypted sharing, and exports with the canvas's hatch contrast and sketch corners.
+- DSL families, diagram import, headless ELK, encrypted sharing, and exports with hatch contrast, sketch corners and SVG shadows on transparent outlines.
 - Agents: one op registry for MCP, CLI, WebMCP, in-app assistant, PR Action, Claude Code / Codex plugins.
 - Comment threads: pins on the canvas, the Threads panel, agent tools; a `.openflow.json` keeps them, exports and
   share links leave them out unless **Include comments**.

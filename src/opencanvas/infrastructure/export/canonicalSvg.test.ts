@@ -88,6 +88,22 @@ describe('canonical SVG export', () => {
     expect(shape({ fillStyle: 'hachure' })).toMatch(/<path d="M96 0 L108 3\.215 [^"]+ Z" fill="none" stroke="#1e3a5f"/);
   });
 
+  it.each([
+    ['transparent', '#1e3a5f'],
+    ['#a5d8ff00', '#1e3a5f'],
+    ['#a5d0', '#1e3a5f'],
+    ['#a5d8ff', 'none'],
+    ['#a5d8ff80', 'none'],
+  ])('applies a sketched shape’s shadow once to the painted path for fill %s', (fill, shadowStroke) => {
+    const node = createTestNode('shadowed', {
+      appearance: { fill, stroke: '#1e3a5f', roughness: 1, shadow: true },
+    });
+    const svg = exportCanonicalSvg(createTestDocument({ nodes: [node] }));
+    const filtered = svg.match(/<path [^>]*filter="url\(#shadow-shadowed\)"[^>]*>/g) ?? [];
+    expect(filtered).toHaveLength(1);
+    expect(filtered[0]).toContain(`stroke="${shadowStroke}"`);
+  });
+
   it('draws a rough arrow as one continuous wobbled line from the same end to the same end, its arrowhead untouched', () => {
     const arrow = (appearance: Record<string, unknown>) => exportCanonicalSvg(createTestDocument({
       nodes: [createTestNode('a', { transform: { translation: { x: 0, y: 0 }, rotationRadians: 0, scale: { x: 1, y: 1 } } }),

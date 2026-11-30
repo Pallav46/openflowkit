@@ -11,6 +11,7 @@ import {
   type ConnectorStylePatch,
 } from '../../domain/commands/styleConnectors';
 import { STYLE_LIMITS } from '../../domain/nodes/nodeStyle';
+import type { Roughness } from '../../domain/nodes/sketchGeometry';
 import { Button, Icon, NumberField, Segmented } from '../design-system';
 import { INK_PRESETS, PALETTE_LABELS } from '../../domain/nodes/nodePalette';
 import { ChoiceRow, CustomColorSwatch, FontPicker, PanelRow, StyleButton, SwatchGrid, ToggleRow } from './V2StyleControls';
@@ -105,6 +106,11 @@ export function V2ConnectorStyle({ page, connectorId, commit, onCommitted }: V2C
           <Segmented<ConnectorDashStyle> label="Line style" value={dashValue(presentation.stroke.dash)}
             onChange={(dash) => apply({ dash })}
             options={[{ value: 'solid', label: '—' }, { value: 'dashed', label: '- -' }, { value: 'dotted', label: '···' }]} />
+        </PanelRow>
+        <PanelRow label="Sketch">
+          <Segmented<'0' | '1' | '2'> label="Line sketch" value={String(presentation.roughness) as '0' | '1' | '2'}
+            onChange={(value) => apply({ roughness: Number(value) as Roughness })}
+            options={[{ value: '0', label: 'Clean' }, { value: '1', label: 'Sketchy' }, { value: '2', label: 'Rough' }]} />
         </PanelRow>
         <PanelRow label="Path">
           <Segmented<RouteChoice> label="Path" value={route} onChange={(value) => apply({ route: value })}

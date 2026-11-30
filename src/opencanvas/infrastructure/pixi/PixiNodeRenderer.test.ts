@@ -41,6 +41,39 @@ describe('Pixi node renderer', () => {
     expect(() => new PixiContainerRenderer().draw(page, index)).not.toThrow();
   });
 
+  // What the canvas puts down for one shape: the painted strokes (width, colour) and fills, in order.
+  const paintOf = (appearance: Record<string, unknown>, size = { width: 120, height: 80 }) => {
+    const page = { ...createPixiSpikePage(1), nodes: [at('s', 0, 0, 0, { size, content: { shape: 'rectangle', label: 'S' }, appearance: { fill: '#a5d8ff', stroke: '#1e3a5f', ...appearance } as never })], connectors: [] };
+    const renderer = new PixiNodeRenderer();
+    renderer.draw(page, createSceneIndex(page));
+    return renderer.graphics.context.instructions.map((step) => {
+      const data = step.data as { style: { width?: number; color: number } };
+      return { action: step.action as string, width: data.style.width, color: data.style.color };
+    });
+  };
+
+  it('paints a crisp, flat shape as one fill and one stroke, and a sketched one with its hatch under the outline', () => {
+    expect(paintOf({})).toEqual([
+      { action: 'fill', width: undefined, color: 0xa5d8ff }, { action: 'stroke', width: 1.5, color: 0x1e3a5f },
+    ]);
+    const hatched = paintOf({ fillStyle: 'cross-hatch', roughness: 1 });
+    expect(hatched.map((step) => step.action)).toEqual(['stroke', 'stroke']);
+    expect(hatched[0]!.width).toBe(1.25);
+    expect(hatched[0]!.color).not.toBe(0x1e3a5f);
+    expect(hatched[1]).toEqual({ action: 'stroke', width: 1.5, color: 0x1e3a5f });
+    // Wobble alone keeps the flat fill, under the outline.
+    expect(paintOf({ roughness: 2 }).map((step) => step.action)).toEqual(['fill', 'stroke']);
+  });
+
+  it('paints the hatch when a rough shape has no outline width', () => {
+    const paint = paintOf({ fillStyle: 'hachure', roughness: 2, strokeWidth: 0 });
+    expect(paint).toEqual([{ action: 'stroke', width: 1.25, color: expect.any(Number) }]);
+  });
+
+  it('keeps a shape too small to hatch flat-filled', () => {
+    expect(paintOf({ fillStyle: 'hachure' }, { width: 8, height: 8 }).map((step) => step.action)).toEqual(['fill', 'stroke']);
+  });
+
   // #92: Reorder changes zIndex, never array position, so painting in array order left the canvas unchanged.
   it('paints shapes and containers in zIndex order, not array order', () => {
     const spike = createPixiSpikePage(13);

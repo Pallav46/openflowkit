@@ -157,11 +157,11 @@ export function frameNameAt(index: SceneIndex, point: Point2d): string | null {
 // The painted silhouette in node-local coordinates, shared by the SVG exporter
 // and the motion frames: a basic shape's outline, an icon node's 72px plate,
 // otherwise the box.
-export function nodeOutline(node: SceneNode): readonly Point2d[] {
+export function nodeOutline(node: SceneNode, cornerRadius?: number): readonly Point2d[] {
   const basic = resolveBasicNodePresentation(node);
   if (basic) {
     const customPath = typeof node.content.customSvgPath === 'string' ? node.content.customSvgPath : undefined;
-    return basicNodeOutlinePoints(basic.shape, node.size, customPath);
+    return basicNodeOutlinePoints(basic.shape, node.size, customPath, cornerRadius);
   }
   const { width, height } = node.size;
   return boundsCorners(resolveArchitectureNodePresentation(node)?.display === 'provider-icon'

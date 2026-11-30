@@ -172,3 +172,28 @@ test('style bar sets dot markers and dashed line', async ({ page }) => {
     return c.appearance.markerEnd === 'dot' && c.appearance.dashPattern === 'dashed';
   }).toBe(true);
 });
+
+test('style bar sets a rough line as one undo step @gate', async ({ page }) => {
+  await freshDoc(page);
+  // The nodes go where the canvas is the top element: wait for it rather than race the editor's first paint.
+  for (const x of [250, 750]) {
+    await expect.poll(() => page.evaluate((px) => document.elementFromPoint(px, 350) instanceof HTMLCanvasElement, x)).toBe(true);
+  }
+  const a = await makeNode(page, 250, 350, 0);
+  const b = await makeNode(page, 750, 350, 1);
+  await dragHandleToNode(page, a, b, 0);
+  const mid = laneMiddle((await samples(page, (await state(page)).connectors[0]))!);
+  const r = (await nodeRect(page, a))!;
+  const world = (await doc(page)).pages[0].nodes.find((n) => n.id === a)!.transform.translation;
+  await page.mouse.click(mid.x + r.x - world.x, mid.y + r.y - world.y);
+  await expect(page.getByRole('toolbar', { name: 'Connector actions' })).toBeVisible();
+  const roughness = async () => (await doc(page)).pages[0].connectors[0].appearance.roughness;
+  await page.locator('[data-context-bar]').getByRole('button', { name: 'Line' }).click();
+  await page.getByRole('radiogroup', { name: 'Line sketch' }).getByRole('radio', { name: 'Rough' }).check();
+  await expect.poll(roughness).toBe(2);
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('ControlOrMeta+z');
+  await expect.poll(roughness).toBeUndefined();
+  await page.keyboard.press('ControlOrMeta+Shift+z');
+  await expect.poll(roughness).toBe(2);
+});

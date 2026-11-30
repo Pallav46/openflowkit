@@ -23,6 +23,8 @@ function nodeLosses(node: SceneNode): string[] {
   if (node.transform.scale.x !== 1 || node.transform.scale.y !== 1) losses.push(`${labelOf(node)}: scale is not in the language`);
   const opacity = node.appearance.opacity;
   if (typeof opacity === 'number' && opacity !== 1) losses.push(`${labelOf(node)}: opacity is not in the language`);
+  const sketched = (['fillStyle', 'roughness'] as const).filter((key) => node.appearance[key] !== undefined && node.appearance[key] !== (key === 'fillStyle' ? 'solid' : 0));
+  if (sketched.length > 0) losses.push(`${labelOf(node)}: hand-drawn style (${sketched.join(', ')}) is not in the language`);
   const styled = TEXT_STYLE_KEYS.filter((key) => node.appearance[key] !== undefined);
   if (styled.length > 0) losses.push(`${labelOf(node)}: text style (${styled.join(', ')}) is not in the language`);
   if (typeof node.content.subLabel === 'string' && node.content.subLabel) losses.push(`${labelOf(node)}: sub-labels are not in the language`);
@@ -35,6 +37,7 @@ function connectorLosses(connector: SceneConnector, index: number): string[] {
   if (connector.waypoints.length > 0) losses.push(`${name}: manual waypoints are redrawn by the layout`);
   const opacity = connector.appearance.opacity;
   if (typeof opacity === 'number' && opacity !== 1) losses.push(`${name}: opacity is not in the language`);
+  if (connector.appearance.roughness !== undefined && connector.appearance.roughness !== 0) losses.push(`${name}: hand-drawn style (roughness) is not in the language`);
   if (connector.appearance.arrowSize !== undefined) losses.push(`${name}: arrow size is not in the language`);
   return losses;
 }

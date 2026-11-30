@@ -6,6 +6,7 @@ import { resolveBasicNodePresentation } from '../../domain/nodes/basicNodePresen
 import { resolveWidgetInks } from '../../domain/nodes/widgetNodePresentation';
 import { frameChromePrimitives, framePresetOf } from '../../domain/nodes/framePreset';
 import { isBackdropNode, isContainerNodeKind } from '../../domain/nodes/containerNodePresentation';
+import { sketchShape } from '../../domain/nodes/sketchShape';
 import { nodeLabelBounds, nodeOutline } from '../../domain/nodes/nodeLabelBounds';
 import { connectorLabelOnCanvas } from '../../domain/connectors/labelStyle';
 import { resolveArchitectureNodePresentation } from '../../domain/nodes/architectureNodePresentation';
@@ -21,7 +22,7 @@ import { isSequenceParticipant } from '../pixi/sequenceNodeVisual';
 import { cameraFitMatrix } from '../../domain/animation/camera';
 import type { ElementFrameState, FrameState } from '../../domain/animation/types';
 import {
-  ANIMATED_CLASS, cssAnimation, connectorPathDash, elementFrameStyle, matrixAttribute, matrixCss, nodeGroup, number, pathData, safeColor,
+  ANIMATED_CLASS, cssAnimation, connectorPathDash, elementFrameStyle, matrixAttribute, matrixCss, nodeGroup, number, openPathData, pathData, safeColor,
   SVG_BACKGROUND, textElement, xml, type CssAnimation, type ElementAnimations,
 } from './svgMarkup';
 import { iconDefs, iconMarkup, type IconSheet } from './svgIcons';
@@ -30,6 +31,7 @@ import { exportChartNode, exportWidgetNode, widgetPrimitivesMarkup } from './svg
 import { exportArchitectureCard, exportClassEntityNode, exportSequenceNode } from './svgDiagramNodes';
 import { decorationMarkup, iconCaptionMarkup, labelElement, outlineMarkup } from './svgNodeText';
 import { connectorLabelMarkup, connectorPathData, markerMarkup } from './svgConnectors';
+import { drawnConnectorPath } from '../../domain/connectors/sketchConnector';
 
 export { collectIconArt, iconArtKey } from './svgIcons';
 export { ANIMATED_CLASS, matrixCss, scaleAbout, SVG_BACKGROUND, type CssAnimation, type ElementAnimations } from './svgMarkup';
@@ -92,6 +94,8 @@ function exportNode(
   const basic = resolveBasicNodePresentation(node);
   const preset = framePresetOf(node);
   const outline = nodeOutline(node);
+  const sketch = basic && (style.roughness !== 0 || style.fillStyle !== 'solid')
+    ? sketchShape(nodeOutline(node, style.cornerRadius), style, node.id) : null;
   const label = typeof node.content.label === 'string' ? node.content.label : node.id;
   const subLabel = typeof node.content.subLabel === 'string' ? node.content.subLabel : '';
   const clip = resolveLabelSizing(node, style).clipContent
@@ -106,7 +110,7 @@ function exportNode(
   return nodeGroup(
     `data-node-id="${xml(node.id)}" transform="${matrixAttribute(matrix)}"${style.opacity < 1 ? ` opacity="${number(style.opacity)}"` : ''}`,
     (defs ? `<defs>${defs}</defs>` : '')
-      + outlineMarkup(outline, style, filter)
+      + outlineMarkup(outline, style, filter, sketch)
       + (basic ? decorationMarkup(basic.shape, node.size, style) : '')
       + (preset ? widgetPrimitivesMarkup(frameChromePrimitives(preset, node.size), resolveWidgetInks(node, style, background), style) : '')
       + (resolveArchitectureNodePresentation(node)?.display === 'provider-icon'
@@ -198,7 +202,7 @@ export function exportCanonicalSvg(
       ? `${animation.path.unitLength ? ' pathLength="1"' : ''} stroke-dasharray="${animation.path.dash}"`
       : connectorPathDash(state);
     const group = elementFrameStyle('connector', connector.id, state, undefined, options.animations);
-    return `<g data-connector-id="${xml(connector.id)}"${group?.className ?? ''}${group?.style ?? ''}><path d="${connectorPathData(connector.commands)}"${pathAnimation} fill="none" stroke="${stroke}" stroke-width="${number(connector.presentation.stroke.width)}" opacity="${number(connector.presentation.stroke.opacity)}"${dash}${connector.presentation.stroke.dash.length && !dash ? ` stroke-dasharray="${connector.presentation.stroke.dash.map(number).join(' ')}"` : ''}/>`
+    return `<g data-connector-id="${xml(connector.id)}"${group?.className ?? ''}${group?.style ?? ''}><path d="${connector.presentation.roughness ? openPathData(drawnConnectorPath(connector)) : connectorPathData(connector.commands)}"${pathAnimation} fill="none" stroke="${stroke}" stroke-width="${number(connector.presentation.stroke.width)}" opacity="${number(connector.presentation.stroke.opacity)}"${dash}${connector.presentation.stroke.dash.length && !dash ? ` stroke-dasharray="${connector.presentation.stroke.dash.map(number).join(' ')}"` : ''}/>`
       + connector.labels.map((label) => connectorLabelMarkup(label.text, label.point, connectorLabelOnCanvas(connector.presentation.label, theme === 'dark' ? background : undefined))).join('')
       + markerMarkup(connector, stroke, background)
       + '</g>';

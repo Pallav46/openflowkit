@@ -40,6 +40,14 @@ describe('assistant scene tools', () => {
     ]);
   });
 
+  it('queues a hatch and a rough outline from the assistant, and refuses values the style does not have', async () => {
+    const { call, ops } = await setup(['box']);
+    expect((await call('style_shapes', { ids: ['box'], fill_style: 'hachure', roughness: 2 })).isError).toBeFalsy();
+    expect(ops().map(({ op, input }) => [op.name, input])).toEqual([['style', { ids: ['box'], fillStyle: 'hachure', roughness: 2 }]]);
+    expect((await call('style_shapes', { ids: ['box'], roughness: 9 })).isError).toBe(true);
+    expect((await call('style_shapes', { ids: ['box'], fill_style: 'zigzag' })).isError).toBe(true);
+  });
+
   it('lists the hand-drawn shapes in scope, never a generated diagram’s children', async () => {
     const { call } = await setup(['box']);
     const listed = JSON.parse((await call('list_shapes', {})).content) as { id: string; label: string }[];

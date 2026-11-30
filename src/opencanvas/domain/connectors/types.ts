@@ -1,5 +1,6 @@
 import type { Point2d } from '../geometry/types';
 import type { NodeStyle } from '../nodes/nodeStyle';
+import type { Roughness } from '../nodes/sketchGeometry';
 
 export type ConnectorPathCommand =
   | { readonly kind: 'move'; readonly point: Point2d }
@@ -39,6 +40,8 @@ export interface ConnectorPresentation {
   readonly stroke: ConnectorStrokePresentation;
   /** Bend rounding for orthogonal/polyline routes, page px. */
   readonly cornerRadius: number;
+  /** 0 draws the line true; 1 and 2 draw it as if by hand (connectors/sketchConnector.ts). */
+  readonly roughness: Roughness;
   /** Label plate + typography; see connectors/labelStyle.ts. */
   readonly label: NodeStyle;
   readonly sourceMarkers: readonly ConnectorMarkerGlyph[];

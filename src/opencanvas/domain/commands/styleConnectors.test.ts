@@ -16,6 +16,15 @@ function pageWithEdge() {
 }
 
 describe('v2 connector style command', () => {
+  it('writes roughness as one set-connector, a no-op when unchanged', () => {
+    const page = pageWithEdge();
+    const command = buildStyleConnectorCommand(page, 'edge', { roughness: 2 })!;
+    expect(command.kind).toBe('set-connector');
+    expect(command.after.appearance).toMatchObject({ roughness: 2 });
+    const rough = { ...page, connectors: page.connectors.map((connector) => ({ ...connector, appearance: { ...connector.appearance, roughness: 2 } })) };
+    expect(buildStyleConnectorCommand(rough, 'edge', { roughness: 2 })).toBeNull();
+  });
+
   it('patches appearance as one set-connector and ignores no-ops', () => {
     const page = pageWithEdge();
     const command = buildStyleConnectorCommand(page, 'edge', {

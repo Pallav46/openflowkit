@@ -272,3 +272,43 @@ test('a custom navy fill gets a white label @gate', async ({ page }) => {
   await page.mouse.click(900, 600);
   await expect.poll(() => textColors(page)).toEqual([0xffffff]);
 });
+
+// A hatch pattern and a sketchy outline are each one undo step, land in the document, and the next shape inherits them.
+test('fill pattern and outline sketch apply as one undo step each and stick to the next shape @gate', async ({ page }) => {
+  type Doc = { pages: { nodes: { appearance: Record<string, unknown> }[] }[] };
+  const appearances = () => page.evaluate(() => ((window as unknown as { __V2__?: { getDocument(): Doc } }).__V2__?.getDocument().pages[0]?.nodes ?? [])
+    .map((node) => ({ fillStyle: node.appearance.fillStyle, roughness: node.appearance.roughness })));
+  await page.goto('/');
+  await page.waitForSelector('[data-testid="v2-canvas"]');
+  await page.mouse.click(400, 300);
+  await page.keyboard.press('r');
+  await page.mouse.click(400, 300);
+  await expect.poll(() => count(page)).toBe(1);
+
+  const bar = page.locator('[data-context-bar]');
+  await bar.getByRole('button', { name: 'Fill', exact: true }).click();
+  await page.getByRole('dialog', { name: 'Fill', exact: true }).getByRole('radiogroup', { name: 'Fill pattern' })
+    .getByRole('radio', { name: 'Cross', exact: true }).click();
+  await page.keyboard.press('Escape');
+  await expect.poll(appearances).toEqual([{ fillStyle: 'cross-hatch', roughness: undefined }]);
+
+  await bar.getByRole('button', { name: 'Outline', exact: true }).click();
+  await page.getByRole('dialog', { name: 'Outline', exact: true }).getByRole('radiogroup', { name: 'Outline sketch' })
+    .getByRole('radio', { name: 'Rough', exact: true }).click();
+  await page.keyboard.press('Escape');
+  await expect.poll(appearances).toEqual([{ fillStyle: 'cross-hatch', roughness: 2 }]);
+
+  await page.keyboard.press('Meta+z');
+  await expect.poll(appearances).toEqual([{ fillStyle: 'cross-hatch', roughness: undefined }]);
+  await page.keyboard.press('Meta+Shift+z');
+  await expect.poll(appearances).toEqual([{ fillStyle: 'cross-hatch', roughness: 2 }]);
+
+  await page.keyboard.press('Escape');
+  await page.mouse.click(900, 600);
+  await page.keyboard.press('r');
+  await page.mouse.click(700, 500);
+  await expect.poll(() => count(page)).toBe(2);
+  await expect.poll(appearances).toEqual([
+    { fillStyle: 'cross-hatch', roughness: 2 }, { fillStyle: 'cross-hatch', roughness: 2 },
+  ]);
+});

@@ -11,6 +11,9 @@ import { widgetLabelBox } from './widgetNodePresentation';
 import { framePresetOf } from './framePreset';
 import { DRAWN_SHAPE_FILL } from './shapeNode';
 import { mixHex, normalizeHex, readableTextOn } from '../../../lib/colorUtils';
+import { basicNodeOutlinePoints } from './basicNodeOutline';
+import { sketchFillHatch } from './sketchShape';
+import type { FillPattern, Roughness } from './sketchGeometry';
 
 // Every visible property of a node, resolved from flat `appearance` keys
 // with legacy `content.*` palette/typography keys as fallbacks. Renderers, the
@@ -37,6 +40,10 @@ export interface NodeStyle {
   readonly strokeStyle: NodeStrokeStyle;
   readonly dash: readonly number[];
   readonly cornerRadius: number;
+  /** 'solid' paints the fill flat; the others draw it as hatch lines in the fill's own ink. */
+  readonly fillStyle: FillPattern;
+  /** 0 is the crisp outline; 1 and 2 wobble it like a hand-drawn one. */
+  readonly roughness: Roughness;
   readonly opacity: number;
   readonly shadow: boolean;
   readonly textColor: string;
@@ -107,8 +114,8 @@ function fontWeightValue(value: unknown, fallback: FontWeight): FontWeight {
 // itself is the cache key and the renderer pays the resolve once per edit.
 const cache = new WeakMap<SceneNode, NodeStyle>();
 
-export function resolveNodeStyle(node: SceneNode, canvasColor?: string): NodeStyle {
-  if (canvasColor !== undefined) return computeNodeStyle(node, canvasColor);
+export function resolveNodeStyle(node: SceneNode, canvasColor?: string, renderHatch = true): NodeStyle {
+  if (canvasColor !== undefined) return computeNodeStyle(node, canvasColor, renderHatch);
   const cached = cache.get(node);
   if (cached) return cached;
   const style = computeNodeStyle(node);
@@ -212,7 +219,7 @@ function isPaletteFill(fill: string, palette: ReturnType<typeof nodePaletteName>
   return fills.has(fill.toLowerCase());
 }
 
-function computeNodeStyle(node: SceneNode, canvasColor?: string): NodeStyle {
+function computeNodeStyle(node: SceneNode, canvasColor?: string, renderHatch = true): NodeStyle {
   const a = node.appearance;
   const c = node.content;
   const text = isTextNode(node);
@@ -237,10 +244,16 @@ function computeNodeStyle(node: SceneNode, canvasColor?: string): NodeStyle {
   const explicitTextColor = swatchInk ? undefined : a.textColor ?? (text ? c.customColor : undefined);
   // Ink adapts to whatever is behind the label: a solid fill (seen through at the node's
   // opacity, the canvas showing through it), or the canvas when the label sits outside the
-  // fill or the fill is transparent. A tinted (rgba) container fill keeps its palette ink,
+  // fill, the fill is transparent, or hatch lines replace it. A tinted (rgba) container fill keeps its palette ink,
   // except as a dark-canvas wash.
   const opacity = clampNumber(a.opacity, { min: 0, max: 1 }, 1);
-  const textBackdrop = defaults.labelOnCanvas || fill === 'transparent' || darkWash ? canvasColor
+  const cornerRadius = clampNumber(a.cornerRadius, STYLE_LIMITS.cornerRadius, defaults.cornerRadius);
+  const fillStyle = oneOf<FillPattern>(a.fillStyle, ['solid', 'hachure', 'cross-hatch'], 'solid');
+  const basic = renderHatch && canvasColor !== undefined && fillStyle !== 'solid'
+    ? resolveBasicNodePresentation(node) : null;
+  const customPath = typeof c.customSvgPath === 'string' ? c.customSvgPath : undefined;
+  const hatched = basic && sketchFillHatch(basicNodeOutlinePoints(basic.shape, node.size, customPath, cornerRadius), fillStyle).length > 0;
+  const textBackdrop = defaults.labelOnCanvas || fill === 'transparent' || darkWash || hatched ? canvasColor
     : fill.startsWith('#') ? (canvasColor === undefined ? fill : paintOver(fill, canvasColor, opacity)) : undefined;
   const textColor = canvasColor !== undefined && textBackdrop !== undefined
     ? resolveAdaptiveInk(explicitTextColor, textBackdrop)
@@ -255,7 +268,9 @@ function computeNodeStyle(node: SceneNode, canvasColor?: string): NodeStyle {
     strokeWidth,
     strokeStyle: stroke.style,
     dash: strokeWidth > 0 ? stroke.dash : [],
-    cornerRadius: clampNumber(a.cornerRadius, STYLE_LIMITS.cornerRadius, defaults.cornerRadius),
+    cornerRadius,
+    fillStyle,
+    roughness: oneOf<Roughness>(a.roughness, [0, 1, 2], 0),
     opacity,
     shadow: a.shadow === true,
     textColor,

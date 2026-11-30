@@ -146,6 +146,7 @@ export function resolveConnectorPresentation(connector: SceneConnector): Connect
   return {
     stroke,
     cornerRadius: boundedNumber(connector.appearance.cornerRadius, 8, 0, 24),
+    roughness: connector.appearance.roughness === 1 || connector.appearance.roughness === 2 ? connector.appearance.roughness : 0,
     label: resolveConnectorLabelStyle(connector),
     sourceMarkers:
       markers.source.length > 0

@@ -10,6 +10,8 @@ import { connectorMarkerShapes, markerOutward, type MarkerShape } from '../conne
 import { connectorLabelLineHeight, connectorLabelLines, connectorLabelPlate } from '../connectors/labelStyle';
 import { resolveBasicNodePresentation } from '../nodes/basicNodePresentation';
 import { basicNodeDecorations } from '../nodes/basicNodeDecorations';
+import { HATCH_WIDTH, sketchShape } from '../nodes/sketchShape';
+import { drawnConnectorPath } from '../connectors/sketchConnector';
 import { nodeLabelBounds, nodeOutline } from '../nodes/nodeLabelBounds';
 import { isBackdropNode, isContainerNodeKind } from '../nodes/containerNodePresentation';
 import { measurePortableText } from '../text/measurement';
@@ -198,15 +200,44 @@ function shapeNodeOps(
   const opacity = (state?.opacity ?? 1) * style.opacity;
   const basic = resolveBasicNodePresentation(node);
   const outline = nodeOutline(node);
-  const ops: DrawOp[] = [{
-    kind: 'path', transform, opacity, clip: null,
-    commands: subpathCommands([outline]), closed: true,
-    fill: style.fill === 'transparent' ? null : paint(style.fill),
-    stroke: style.strokeWidth > 0 ? paint(style.stroke) : null,
-    strokeWidth: style.strokeWidth,
-    dash: style.dash, dashOffset: 0, lineJoin: 'miter',
-    shadow: style.shadow ? SHADOW : null,
-  }];
+  // The canvas sketches basic shapes only, so the file and the video do too.
+  const sketch = basic && (style.roughness !== 0 || style.fillStyle !== 'solid')
+    ? sketchShape(nodeOutline(node, style.cornerRadius), style, node.id) : null;
+  const ops: DrawOp[] = [];
+  const shadow = style.shadow ? SHADOW : null;
+  const stroke = style.strokeWidth > 0 ? paint(style.stroke) : null;
+  const flat = style.fill === 'transparent' ? null : paint(style.fill);
+  if (sketch) {
+    // As the file draws it: the flat fill, then the hatch, then the edge strokes over both.
+    if (sketch.flood && flat) {
+      ops.push({
+        kind: 'path', transform, opacity, clip: null, commands: subpathCommands([sketch.outline]), closed: true,
+        fill: flat, stroke: null, strokeWidth: 0, dash: [], dashOffset: 0, lineJoin: 'miter', shadow,
+      });
+    }
+    if (sketch.hatch.length) {
+      ops.push({
+        kind: 'path', transform, opacity, clip: null,
+        commands: sketch.hatch.flatMap((segment) => subpathCommands([segment])), closed: false,
+        fill: null, stroke: paint(sketch.ink), strokeWidth: HATCH_WIDTH,
+        dash: [], dashOffset: 0, lineJoin: 'miter', shadow: null,
+      });
+    }
+    const open = sketch.strokes.some(({ closed }) => !closed);
+    ops.push({
+      kind: 'path', transform, opacity, clip: null,
+      commands: sketch.strokes.flatMap(({ points }) => subpathCommands([points])), closed: !open,
+      fill: null, stroke, strokeWidth: style.strokeWidth,
+      dash: style.dash, dashOffset: 0, lineJoin: open ? 'round' : 'miter', shadow: sketch.flood && flat ? null : shadow,
+    });
+  } else {
+    ops.push({
+      kind: 'path', transform, opacity, clip: null,
+      commands: subpathCommands([outline]), closed: true,
+      fill: flat, stroke, strokeWidth: style.strokeWidth,
+      dash: style.dash, dashOffset: 0, lineJoin: 'miter', shadow,
+    });
+  }
   if (basic && style.strokeWidth > 0 && style.stroke !== 'transparent') {
     for (const decoration of basicNodeDecorations(basic.shape, node.size)) {
       ops.push({
@@ -274,10 +305,11 @@ function markerOps(connector: ProjectedConnector, opacity: number, color: string
 
 /** The dash the frame state needs: pulse's travelling light, or draw-on. */
 function connectorDash(
-  connector: ProjectedConnector, state: ElementFrameState | undefined,
+  connector: ProjectedConnector, state: ElementFrameState | undefined, drawn: readonly Point2d[] | null,
 ): { readonly dash: readonly number[]; readonly dashOffset: number } {
   if (state?.pulsePhase !== undefined) return { dash: PULSE_DASH, dashOffset: -state.pulsePhase * PULSE_TRAVEL };
-  const length = polylineLength(connector.samples);
+  // Drawing on runs the length of the line as it is drawn: the wobbled one is longer than the true one.
+  const length = polylineLength(drawn ?? connector.samples);
   if (state && state.drawProgress < 1) {
     return { dash: [length, length], dashOffset: (1 - state.drawProgress) * length };
   }
@@ -289,11 +321,13 @@ function connectorOps(
 ): readonly DrawOp[] {
   const { presentation } = connector;
   const opacity = state?.opacity ?? 1;
-  const { dash, dashOffset } = connectorDash(connector, state);
+  // The same wobbled line the canvas and the file draw; the arrowheads and labels stay on the true one.
+  const drawn = presentation.roughness ? drawnConnectorPath(connector) : null;
+  const { dash, dashOffset } = connectorDash(connector, state, drawn);
   const color = safeColor(presentation.stroke.color, CONNECTOR_STROKES[theme]);
   const ops: DrawOp[] = [{
     kind: 'path', transform: IDENTITY, opacity, clip: null,
-    commands: connector.commands, closed: false,
+    commands: drawn ? subpathCommands([drawn]) : connector.commands, closed: false,
     fill: null,
     stroke: paint(color, presentation.stroke.opacity),
     strokeWidth: presentation.stroke.width,

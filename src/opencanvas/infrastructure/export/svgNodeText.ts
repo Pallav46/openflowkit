@@ -6,7 +6,8 @@ import type { BasicNodeShape } from '../../domain/nodes/basicNodePresentation';
 import type { IconCardText } from '../../domain/nodes/iconCardLayout';
 import { resolveLabelSizing } from '../../domain/node-sizing/labelWrap';
 import { measurePortableText, SUBLABEL_FONT } from '../../domain/text/measurement';
-import { number, pathData, xml } from './svgMarkup';
+import { HATCH_WIDTH, type SketchShape } from '../../domain/nodes/sketchShape';
+import { number, openPathData, pathData, xml } from './svgMarkup';
 
 const SUB_LABEL_SIZE = SUBLABEL_FONT.fontSize;
 
@@ -73,16 +74,27 @@ export function labelElement(style: NodeStyle, box: Bounds2d, label: string, sub
 export function outlineMarkup(
   outline: readonly Point2d[],
   style: NodeStyle,
-  filter: string
+  filter: string,
+  sketch: SketchShape | null
 ): string {
   const fill = style.fill;
   const stroke = style.strokeWidth > 0 ? style.stroke : 'none';
   const dash = style.dash.length ? ` stroke-dasharray="${style.dash.map(number).join(' ')}"` : '';
+  if (sketch) {
+    // Flat fill, then the hatch, then the edge strokes over both. A pattern is its own fill: the flat one is dropped.
+    const hasFlatFill = sketch.flood && fill !== 'transparent' && !/^#(?:[0-9a-f]{3}0|[0-9a-f]{6}00)$/i.test(fill);
+    const fillShape = hasFlatFill ? `<path d="${pathData(sketch.outline)}" fill="${fill}" stroke="none"${filter}/>` : '';
+    const lines = sketch.hatch.length
+      ? `<path data-hatch="${style.fillStyle}" d="${sketch.hatch.map(([from, to]) => `M${number(from.x)} ${number(from.y)} L${number(to.x)} ${number(to.y)}`).join(' ')}" fill="none" stroke="${sketch.ink}" stroke-width="${number(HATCH_WIDTH)}"/>`
+      : '';
+    const edge = sketch.strokes.map(({ points, closed }) => (closed ? pathData(points) : openPathData(points))).join(' ');
+    const open = sketch.strokes.some(({ closed }) => !closed);
+    return fillShape + lines + `<path d="${edge}" fill="none" stroke="${stroke}" stroke-width="${number(style.strokeWidth)}"${open ? ' stroke-linejoin="round"' : ''}${dash}${hasFlatFill ? '' : filter}/>`;
+  }
   const rect = outline.length === 4 ? plainRect(outline) : null;
-  const shape = rect
+  return rect
     ? `<rect x="${number(rect.x)}" y="${number(rect.y)}" width="${number(rect.width)}" height="${number(rect.height)}"${style.cornerRadius > 0 ? ` rx="${number(style.cornerRadius)}"` : ''} fill="${fill}" stroke="${stroke}" stroke-width="${number(style.strokeWidth)}"${dash}${filter}/>`
     : `<path d="${pathData(outline)}" fill="${fill}" stroke="${stroke}" stroke-width="${number(style.strokeWidth)}"${dash}${filter}/>`;
-  return shape;
 }
 
 /** Axis-aligned rectangle when the outline is one, so `rx` can round it. */

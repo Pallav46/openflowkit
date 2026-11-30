@@ -161,6 +161,32 @@ describe('resolveNodeStyle', () => {
     expect(style.fontWeight).toBe(600);
   });
 
+  it('is a flat, crisp shape until fillStyle and roughness are set', () => {
+    expect(resolveNodeStyle(node({}))).toMatchObject({ fillStyle: 'solid', roughness: 0 });
+    expect(resolveNodeStyle(node({ appearance: { fillStyle: 'cross-hatch', roughness: 2 } })))
+      .toMatchObject({ fillStyle: 'cross-hatch', roughness: 2 });
+    expect(resolveNodeStyle(node({ appearance: { fillStyle: 'hachure', roughness: 1 } })))
+      .toMatchObject({ fillStyle: 'hachure', roughness: 1 });
+  });
+
+  it.each(['hachure', 'cross-hatch'] as const)('uses canvas ink for %s only when it replaces the flat fill', (fillStyle) => {
+    const appearance = { fill: '#000000', fillStyle };
+    const canvas = '#ffffff';
+    expect(resolveNodeStyle(node({ appearance }), canvas).textColor).toBe('#0f172a');
+    expect(resolveNodeStyle(node({ appearance, size: { width: 160, height: 11 } }), canvas).textColor).toBe('#ffffff');
+    expect(resolveNodeStyle(node({ appearance: { ...appearance, fillStyle: 'solid', roughness: 1 } }), canvas).textColor)
+      .toBe('#ffffff');
+    expect(resolveNodeStyle(node({ kind: 'section', appearance }), canvas).textColor).toBe('#ffffff');
+    expect(resolveNodeStyle(node({ appearance: { ...appearance, textColor: '#ff0000' } }), canvas).textColor).toBe('#ff0000');
+  });
+
+  it('ignores a malformed fillStyle or roughness', () => {
+    expect(resolveNodeStyle(node({ appearance: { fillStyle: 'zigzag', roughness: 7 } })))
+      .toMatchObject({ fillStyle: 'solid', roughness: 0 });
+    expect(resolveNodeStyle(node({ appearance: { fillStyle: 3, roughness: '2' } })))
+      .toMatchObject({ fillStyle: 'solid', roughness: 0 });
+  });
+
   it('reads legacy text-node content keys', () => {
     const style = resolveNodeStyle(node({ kind: 'text', content: {
       label: 'T', fontSize: 'large', fontFamily: 'inter', fontWeight: '700', fontStyle: 'italic',

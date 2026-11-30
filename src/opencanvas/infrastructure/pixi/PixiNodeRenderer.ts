@@ -229,7 +229,8 @@ export class PixiNodeRenderer {
         page.nodes.length > DETAILED_OUTLINE_NODE_LIMIT && shape === 'rounded'
           ? 'rectangle'
           : shape;
-      const style = resolveNodeStyle(node, numericColorToHex(canvasColor));
+      const renderSketch = detailLevel !== 'overview' && page.nodes.length <= DETAILED_OUTLINE_NODE_LIMIT;
+      const style = resolveNodeStyle(node, numericColorToHex(canvasColor), renderSketch);
       const fillPaint = pixiPaintColor(style.fill, visual?.fill ?? NODE_FILL);
       const strokePaint = pixiPaintColor(style.stroke, visual?.stroke ?? NODE_STROKE);
       const fill = fillPaint.color;
@@ -246,7 +247,7 @@ export class PixiNodeRenderer {
       }
       // ponytail: the sketch look (wobble, hatch) draws for basic shapes only, and not on a huge page or in the
       // overview, where nobody can see it — upgrade by calling drawPixiSketch from the other node renderers.
-      const sketch = visual && detailLevel !== 'overview' && page.nodes.length <= DETAILED_OUTLINE_NODE_LIMIT
+      const sketch = visual && renderSketch
         ? sketchShape(basicNodeOutlinePoints(renderedShape, node.size, customPath, style.cornerRadius), style, node.id)
         : null;
       if (sketch) {

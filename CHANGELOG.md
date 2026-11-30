@@ -14,7 +14,7 @@ separately; its changes are listed under *For developers* in each release.
 - **Hatch fills and a hand-drawn look.** A shape's Fill panel has a **Pattern** (solid, hatch, cross-hatch) and its
   Outline panel a **Sketch** (clean, sketchy, rough); an arrow's Line panel has the same **Sketch**. They draw the same
   on the canvas, in SVG, PNG and video, and the agent `style` tool and the assistant can set them on shapes
-  (`fillStyle`, `roughness`).
+  (`fillStyle`, `roughness`). Hatched labels adapt to the canvas color, and sketched outlines keep their corner radius in exports.
 
 ## [2.2.0] — 2026-11-07
 

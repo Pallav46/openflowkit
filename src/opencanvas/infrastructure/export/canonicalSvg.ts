@@ -6,6 +6,7 @@ import { resolveBasicNodePresentation } from '../../domain/nodes/basicNodePresen
 import { resolveWidgetInks } from '../../domain/nodes/widgetNodePresentation';
 import { frameChromePrimitives, framePresetOf } from '../../domain/nodes/framePreset';
 import { isBackdropNode, isContainerNodeKind } from '../../domain/nodes/containerNodePresentation';
+import { sketchShape } from '../../domain/nodes/sketchShape';
 import { nodeLabelBounds, nodeOutline } from '../../domain/nodes/nodeLabelBounds';
 import { connectorLabelOnCanvas } from '../../domain/connectors/labelStyle';
 import { resolveArchitectureNodePresentation } from '../../domain/nodes/architectureNodePresentation';
@@ -93,6 +94,8 @@ function exportNode(
   const basic = resolveBasicNodePresentation(node);
   const preset = framePresetOf(node);
   const outline = nodeOutline(node);
+  const sketch = basic && (style.roughness !== 0 || style.fillStyle !== 'solid')
+    ? sketchShape(nodeOutline(node, style.cornerRadius), style, node.id) : null;
   const label = typeof node.content.label === 'string' ? node.content.label : node.id;
   const subLabel = typeof node.content.subLabel === 'string' ? node.content.subLabel : '';
   const clip = resolveLabelSizing(node, style).clipContent
@@ -107,7 +110,7 @@ function exportNode(
   return nodeGroup(
     `data-node-id="${xml(node.id)}" transform="${matrixAttribute(matrix)}"${style.opacity < 1 ? ` opacity="${number(style.opacity)}"` : ''}`,
     (defs ? `<defs>${defs}</defs>` : '')
-      + outlineMarkup(outline, style, filter, basic ? node.id : null)
+      + outlineMarkup(outline, style, filter, sketch)
       + (basic ? decorationMarkup(basic.shape, node.size, style) : '')
       + (preset ? widgetPrimitivesMarkup(frameChromePrimitives(preset, node.size), resolveWidgetInks(node, style, background), style) : '')
       + (resolveArchitectureNodePresentation(node)?.display === 'provider-icon'

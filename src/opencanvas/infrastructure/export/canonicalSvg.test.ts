@@ -78,6 +78,16 @@ describe('canonical SVG export', () => {
     expect(lines(shape({ fillStyle: 'cross-hatch' }))).toBe(lines(hatched) * 2);
   });
 
+  it('honors a rectangle’s corner radius in its sketch outline and flat fill', () => {
+    const shape = (appearance: Record<string, unknown>) => exportCanonicalSvg(createTestDocument({
+      nodes: [createTestNode('a', { size: { width: 120, height: 80 }, content: { shape: 'rectangle' },
+        appearance: { cornerRadius: 24, fill: '#a5d8ff', stroke: '#1e3a5f', ...appearance } as never })],
+    }));
+    expect(shape({})).toContain('<rect x="0" y="0" width="120" height="80" rx="24"');
+    expect(shape({ roughness: 1 })).toMatch(/<path d="M96 0 L108 3\.215 [^"]+ Z" fill="#a5d8ff" stroke="none"/);
+    expect(shape({ fillStyle: 'hachure' })).toMatch(/<path d="M96 0 L108 3\.215 [^"]+ Z" fill="none" stroke="#1e3a5f"/);
+  });
+
   it('draws a rough arrow as one continuous wobbled line from the same end to the same end, its arrowhead untouched', () => {
     const arrow = (appearance: Record<string, unknown>) => exportCanonicalSvg(createTestDocument({
       nodes: [createTestNode('a', { transform: { translation: { x: 0, y: 0 }, rotationRadians: 0, scale: { x: 1, y: 1 } } }),

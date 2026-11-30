@@ -6,7 +6,7 @@ import type { BasicNodeShape } from '../../domain/nodes/basicNodePresentation';
 import type { IconCardText } from '../../domain/nodes/iconCardLayout';
 import { resolveLabelSizing } from '../../domain/node-sizing/labelWrap';
 import { measurePortableText, SUBLABEL_FONT } from '../../domain/text/measurement';
-import { HATCH_WIDTH, sketchShape } from '../../domain/nodes/sketchShape';
+import { HATCH_WIDTH, type SketchShape } from '../../domain/nodes/sketchShape';
 import { number, openPathData, pathData, xml } from './svgMarkup';
 
 const SUB_LABEL_SIZE = SUBLABEL_FONT.fontSize;
@@ -75,16 +75,14 @@ export function outlineMarkup(
   outline: readonly Point2d[],
   style: NodeStyle,
   filter: string,
-  /** The node's id seeds its wobble; null for a node the canvas never sketches (containers, cards), which stay crisp. */
-  sketchId: string | null
+  sketch: SketchShape | null
 ): string {
   const fill = style.fill;
   const stroke = style.strokeWidth > 0 ? style.stroke : 'none';
   const dash = style.dash.length ? ` stroke-dasharray="${style.dash.map(number).join(' ')}"` : '';
-  const sketch = sketchId === null ? null : sketchShape(outline, style, sketchId);
   if (sketch) {
     // Flat fill, then the hatch, then the edge strokes over both. A pattern is its own fill: the flat one is dropped.
-    const fillShape = sketch.flood ? `<path d="${pathData(outline)}" fill="${fill}" stroke="none"${filter}/>` : '';
+    const fillShape = sketch.flood ? `<path d="${pathData(sketch.outline)}" fill="${fill}" stroke="none"${filter}/>` : '';
     const lines = sketch.hatch.length
       ? `<path data-hatch="${style.fillStyle}" d="${sketch.hatch.map(([from, to]) => `M${number(from.x)} ${number(from.y)} L${number(to.x)} ${number(to.y)}`).join(' ')}" fill="none" stroke="${sketch.ink}" stroke-width="${number(HATCH_WIDTH)}"/>`
       : '';

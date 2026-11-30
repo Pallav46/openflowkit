@@ -201,7 +201,8 @@ function shapeNodeOps(
   const basic = resolveBasicNodePresentation(node);
   const outline = nodeOutline(node);
   // The canvas sketches basic shapes only, so the file and the video do too.
-  const sketch = basic ? sketchShape(outline, style, node.id) : null;
+  const sketch = basic && (style.roughness !== 0 || style.fillStyle !== 'solid')
+    ? sketchShape(nodeOutline(node, style.cornerRadius), style, node.id) : null;
   const ops: DrawOp[] = [];
   const shadow = style.shadow ? SHADOW : null;
   const stroke = style.strokeWidth > 0 ? paint(style.stroke) : null;
@@ -210,7 +211,7 @@ function shapeNodeOps(
     // As the file draws it: the flat fill, then the hatch, then the edge strokes over both.
     if (sketch.flood && flat) {
       ops.push({
-        kind: 'path', transform, opacity, clip: null, commands: subpathCommands([outline]), closed: true,
+        kind: 'path', transform, opacity, clip: null, commands: subpathCommands([sketch.outline]), closed: true,
         fill: flat, stroke: null, strokeWidth: 0, dash: [], dashOffset: 0, lineJoin: 'miter', shadow,
       });
     }

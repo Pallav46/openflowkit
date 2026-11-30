@@ -49,6 +49,61 @@ describe('canonical SVG export', () => {
     expect(ys.at(-1)!).toBeLessThan(110);
   });
 
+  it('draws a crisp, flat shape as before, and a sketched one as a wobbled path with hatch lines', () => {
+    const shape = (appearance: Record<string, unknown>) => exportCanonicalSvg(createTestDocument({
+      nodes: [createTestNode('a', { size: { width: 120, height: 80 }, content: { shape: 'rectangle', label: 'A' }, appearance: { fill: '#a5d8ff', stroke: '#1e3a5f', ...appearance } as never })],
+    }));
+    const plain = shape({});
+    expect(plain).toContain('<rect x="0" y="0" width="120" height="80"');
+    expect(plain).not.toContain('data-hatch');
+
+    const rough = shape({ roughness: 1 });
+    expect(rough).not.toContain('<rect x="0"');
+    // The flat fill is the true outline; the edge is open hand strokes over it, two per side.
+    expect(rough).toMatch(/<path d="M0 0 L120 0 L120 80 L0 80 Z" fill="#a5d8ff" stroke="none"\/>/);
+    const edge = rough.match(/<path d="([^"]+)" fill="none" stroke="#1e3a5f"/)?.[1] ?? '';
+    expect(edge.match(/M/g)).toHaveLength(8);
+    expect(edge).not.toContain('Z');
+    expect(rough).toContain('stroke-linejoin="round"');
+    expect(rough).toBe(shape({ roughness: 1 }));
+    expect(rough).not.toContain('data-hatch');
+
+    const hatched = shape({ fillStyle: 'hachure' });
+    expect(hatched).toContain('data-hatch="hachure"');
+    // Hatch only: the crisp edge, closed, and no flat fill under it.
+    expect(hatched).toMatch(/<path d="M0 0 L120 0 L120 80 L0 80 Z" fill="none" stroke="#1e3a5f"/);
+    expect(hatched).not.toContain('fill="#a5d8ff"');
+    const lines = (svg: string) => (svg.match(/data-hatch="[^"]+" d="([^"]+)"/)?.[1].match(/M/g) ?? []).length;
+    expect(lines(hatched)).toBeGreaterThan(5);
+    expect(lines(shape({ fillStyle: 'cross-hatch' }))).toBe(lines(hatched) * 2);
+  });
+
+  it('draws a rough arrow as one continuous wobbled line from the same end to the same end, its arrowhead untouched', () => {
+    const arrow = (appearance: Record<string, unknown>) => exportCanonicalSvg(createTestDocument({
+      nodes: [createTestNode('a', { transform: { translation: { x: 0, y: 0 }, rotationRadians: 0, scale: { x: 1, y: 1 } } }),
+        createTestNode('b', { transform: { translation: { x: 400, y: 0 }, rotationRadians: 0, scale: { x: 1, y: 1 } } })],
+      connectors: [createTestConnector('edge', 'a', 'b', { route: { kind: 'direct', ownership: 'automatic' }, appearance: { markerEnd: 'arrow', ...appearance } as never })],
+    }));
+    const body = (svg: string) => svg.match(/<g data-connector-id="edge"[^>]*><path d="([^"]+)"/)?.[1] ?? '';
+    const crisp = arrow({});
+    const rough = arrow({ roughness: 2 });
+    expect(body(crisp).match(/L/g)).toHaveLength(1);
+    expect(body(rough).match(/M/g)).toHaveLength(1);
+    expect(body(rough).match(/L/g)!.length).toBeGreaterThan(20);
+    const ends = (d: string) => [d.match(/^M([\d.-]+ [\d.-]+)/)?.[1], d.match(/L([\d.-]+ [\d.-]+)$/)?.[1]];
+    expect(ends(body(rough))).toEqual(ends(body(crisp)));
+    expect(arrow({ roughness: 2 })).toBe(rough);
+    expect(rough.replace(body(rough), '')).toBe(crisp.replace(body(crisp), ''));
+  });
+
+  it('leaves a node the canvas does not sketch crisp, so the export matches the screen', () => {
+    const svg = exportCanonicalSvg(createTestDocument({
+      nodes: [createTestNode('box', { kind: 'section', size: { width: 200, height: 120 }, appearance: { roughness: 2, fillStyle: 'hachure' } as never })],
+    }));
+    expect(svg).toContain('data-node-id="box"');
+    expect(svg).not.toContain('data-hatch');
+  });
+
   it('omits hidden objects, their children and attached connectors', () => {
     const visible = createTestNode('visible');
     const hidden = createTestNode('hidden', { content: { sectionHidden: true } });

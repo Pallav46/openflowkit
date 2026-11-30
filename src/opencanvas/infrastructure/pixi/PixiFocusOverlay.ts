@@ -6,7 +6,7 @@ import { createSceneIndex } from '../../domain/scene/spatialIndex';
 import type { SceneIndex } from '../../domain/scene/types';
 import { nodeWorldBounds } from '../../domain/scene/worldGeometry';
 import { projectConnectors } from '../../domain/connectors/routeProjection';
-import { roundPolylineCorners } from '../../domain/geometry/polyline';
+import { drawnConnectorPath } from '../../domain/connectors/sketchConnector';
 import type { Point2d } from '../../domain/geometry/types';
 import { CHROME_ACCENT } from './chrome';
 import { flowDashes, pingPong } from './flowDashes';
@@ -155,8 +155,7 @@ export class PixiFocusOverlay {
       page, frame,
       paths: projected.map((connector) => ({
         id: connector.id, both: twoWay.has(connector.id),
-        points: connector.commands.some((command) => command.kind === 'cubic')
-          ? connector.samples : roundPolylineCorners(connector.samples, connector.presentation.cornerRadius),
+        points: drawnConnectorPath(connector),
         width: connector.presentation.stroke.width,
       })),
     };

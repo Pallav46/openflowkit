@@ -42,6 +42,51 @@ describe('frame draw list', () => {
     expect(label).toMatchObject({ text: 'Alpha', x: 50, y: 25, align: 'center', baseline: 'middle' });
   });
 
+  it('draws a hatched, sketchy shape as its hatch lines, then its wobbled outline with no flat fill, as the canvas does', () => {
+    const shape = (appearance: Record<string, unknown>) => frameDrawList(pageOf({ nodes: [createTestNode('a', {
+      size: { width: 120, height: 80 }, content: { label: 'A', shape: 'rectangle' },
+      appearance: { fill: '#a5d8ff', stroke: '#1e3a5f', ...appearance } as never,
+    })] }), frameOf(), 'light', VIEW_BOX);
+
+    const crisp = paths(shape({}));
+    expect(crisp).toHaveLength(1);
+    expect(crisp[0]!.fill).toMatchObject({ color: '#a5d8ff' });
+    expect(crisp[0]!.commands).toHaveLength(4);
+
+    const [hatch, edge] = paths(shape({ fillStyle: 'hachure', roughness: 1 }));
+    expect(hatch).toMatchObject({ closed: false, fill: null, strokeWidth: 1.25 });
+    expect(hatch!.stroke!.color).not.toBe('#1e3a5f');
+    expect(hatch!.commands.filter(({ kind }) => kind === 'move').length).toBeGreaterThan(5);
+    // The edge is open hand strokes, two per side, round-joined, with no fill of its own.
+    expect(edge).toMatchObject({ closed: false, fill: null, lineJoin: 'round', stroke: { color: '#1e3a5f' } });
+    expect(edge!.commands.filter(({ kind }) => kind === 'move')).toHaveLength(8);
+
+    // Hatch alone keeps the crisp closed edge; wobble alone keeps the flat fill, under its strokes.
+    expect(paths(shape({ fillStyle: 'hachure' }))[1]).toMatchObject({ closed: true, fill: null });
+    const [flat, strokes] = paths(shape({ roughness: 2 }));
+    expect(flat).toMatchObject({ closed: true, fill: { color: '#a5d8ff' }, stroke: null });
+    expect(strokes).toMatchObject({ closed: false, fill: null });
+  });
+
+  it('draws a rough arrow as one wobbled line, and its draw-on runs the length of that line', () => {
+    const arrow = (roughness: 0 | 2, drawProgress?: number) => frameDrawList(pageOf({
+      nodes: [createTestNode('a'), createTestNode('b', { transform: { translation: { x: 300, y: 0 }, rotationRadians: 0, scale: { x: 1, y: 1 } } })],
+      connectors: [createTestConnector('edge', 'a', 'b', { route: { kind: 'direct', ownership: 'automatic' }, appearance: { roughness } as never })],
+    }), frameOf({}, drawProgress === undefined ? {} : { edge: { opacity: 1, drawProgress } as never }), 'light', VIEW_BOX);
+    const line = (roughness: 0 | 2, drawProgress?: number) => paths(arrow(roughness, drawProgress)).find((op) => op.closed === false && op.fill === null && op.strokeWidth === 1.75)!;
+    expect(line(0).commands).toHaveLength(2);
+    const rough = line(2);
+    expect(rough.commands.filter(({ kind }) => kind === 'move')).toHaveLength(1);
+    expect(rough.commands.length).toBeGreaterThan(20);
+    expect(rough.commands[0]).toEqual(line(0).commands[0]);
+    expect(rough.commands.at(-1)).toEqual(line(0).commands.at(-1));
+    // Drawing on: one dash as long as the whole wobbled line, not the straight one.
+    const points = rough.commands.map((command) => (command as { point: { x: number; y: number } }).point);
+    const length = points.slice(1).reduce((sum, point, index) => sum + Math.hypot(point.x - points[index]!.x, point.y - points[index]!.y), 0);
+    expect(line(2, 0.5).dash[0]).toBeCloseTo(length, 3);
+    expect(line(2, 0.5).dash[0]).toBeGreaterThan(line(0, 0.5).dash[0]!);
+  });
+
   it('draws a label that wraps by its sizing policy in the lines the canvas wraps it to', () => {
     const policy = { version: 1, mode: 'fixed', minSize: { width: 24, height: 24 }, maxSize: { width: 1600, height: 1200 }, overflow: 'wrap', clipContent: false, maxLines: 4 };
     const node = createTestNode('a', {

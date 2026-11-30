@@ -40,3 +40,28 @@ it('an empty set draws nothing', () => {
   none.draw(page, true, new Set());
   expect(none.getDebugSnapshot().connectors).toBe(0);
 });
+
+// What the canvas strokes for one arrow, by its roughness: the body's ink width, and whether it is the true line.
+it('draws a rough arrow as a wobbled line and a crisp one as the straight line, markers on the same ends', () => {
+  const drawn = (roughness: 0 | 2) => {
+    const single = {
+      ...createTestDocument({
+        nodes: [createTestNode('a', { transform: at(0, 0) }), createTestNode('b', { transform: at(400, 0) })],
+        connectors: [createTestConnector('edge', 'a', 'b', { route: { kind: 'direct', ownership: 'automatic' }, appearance: { roughness } })],
+      }).pages[0],
+    };
+    const renderer = new PixiConnectorRenderer();
+    renderer.draw(single, true);
+    const graphics = renderer.container.children[0]! as unknown as { context: { instructions: { action: string; data: { path?: { shapePath?: { shapePrimitives?: { shape: { points?: number[] } }[] } } } }[] } };
+    const strokes = graphics.context.instructions.filter((step) => step.action === 'stroke');
+    const points = strokes[0]!.data.path!.shapePath!.shapePrimitives!.flatMap((primitive) => primitive.shape.points ?? []);
+    return { count: points.length / 2, ys: points.filter((_, index) => index % 2 === 1) };
+  };
+  const crisp = drawn(0);
+  const rough = drawn(2);
+  expect(new Set(crisp.ys).size).toBe(1);
+  expect(rough.count).toBeGreaterThan(crisp.count * 3);
+  expect(new Set(rough.ys).size).toBeGreaterThan(5);
+  expect(rough.ys[0]).toBe(crisp.ys[0]);
+  expect(rough.ys[rough.ys.length - 1]).toBe(crisp.ys[crisp.ys.length - 1]);
+});

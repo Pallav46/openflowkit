@@ -26,6 +26,7 @@ import { buildSetHeaderCommand } from '../../domain/commands/groupNodes';
 import { resolveArchitectureNodePresentation, type IconCardPlacement } from '../../domain/nodes/architectureNodePresentation';
 import { V2IconPicker } from './V2IconPicker';
 import { resolveNodeStyle, STYLE_LIMITS, type NodeStyle } from '../../domain/nodes/nodeStyle';
+import type { FillPattern, Roughness } from '../../domain/nodes/sketchGeometry';
 import { isContainerNodeKind } from '../../domain/nodes/containerNodePresentation';
 import { Icon, NumberField, Segmented } from '../design-system';
 import { platformKeys } from './v2Shortcuts';
@@ -124,6 +125,8 @@ export function V2NodeStylePanels({ page, nodeIds, commit, onPreview, onCommitte
   const isContainer = nodes.every((node) => isContainerNodeKind(node.kind));
   // Widgets draw fixed type and corners; only colour, font, width and opacity reach them.
   const isWidget = nodes.every((node) => node.kind === 'widget');
+  // The hand-drawn looks (hatch, wobble) are drawn for basic shapes only, so only they offer the controls.
+  const isSketchable = nodes.every((node) => resolveBasicNodePresentation(node) !== null);
   // Picking an icon turns the node into an icon node, so only shapes offer it:
   // text, containers, ink, images and charts would lose what they are.
   const isImage = nodes.every((node) => node.kind === 'image');
@@ -285,6 +288,13 @@ export function V2NodeStylePanels({ page, nodeIds, commit, onPreview, onCommitte
             onPick={(id) => apply(paletteFillPatch(id as Parameters<typeof paletteFillPatch>[0], mode))}
             trailing={<CustomColorSwatch value={fill} onChange={(hex) => preview({ fill: hex })} onCommit={(hex) => apply({ fill: hex })} />} />
         </PanelRow>
+        {isSketchable ? (
+          <PanelRow label="Pattern">
+            <Segmented<FillPattern | ''> label="Fill pattern" value={(view('fillStyle') as FillPattern | null) ?? ''}
+              onChange={(value) => { if (value) apply({ fillStyle: value }); }}
+              options={[{ value: 'solid', label: 'Solid' }, { value: 'hachure', label: 'Hatch' }, { value: 'cross-hatch', label: 'Cross' }]} />
+          </PanelRow>
+        ) : null}
         {isWidget ? null : (
           <PanelRow label="Corners">
             <NumberField stepper="stacked" label="Corner radius" hideLabel value={view('cornerRadius') as number | null}
@@ -333,6 +343,13 @@ export function V2NodeStylePanels({ page, nodeIds, commit, onPreview, onCommitte
               options={[{ value: 'solid', label: '—' }, { value: 'dashed', label: '- -' }, { value: 'dotted', label: '···' }]} />
           </PanelRow>
         )}
+        {isSketchable ? (
+          <PanelRow label="Sketch">
+            <Segmented<'0' | '1' | '2' | ''> label="Outline sketch" value={view('roughness') === null ? '' : String(view('roughness')) as '0' | '1' | '2'}
+              onChange={(value) => { if (value) apply({ roughness: Number(value) as Roughness }); }}
+              options={[{ value: '0', label: 'Clean' }, { value: '1', label: 'Sketchy' }, { value: '2', label: 'Rough' }]} />
+          </PanelRow>
+        ) : null}
       </StyleButton>
       )}
 

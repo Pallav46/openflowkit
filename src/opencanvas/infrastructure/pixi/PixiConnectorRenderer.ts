@@ -4,12 +4,12 @@ import { pixiPaintColor } from './pixiColor';
 import { decoratePixiText, pixiTextStyle } from './pixiText';
 import type { NodeStyle } from '../../domain/nodes/nodeStyle';
 import type { ScenePage } from '../../domain/document/types';
-import { roundPolylineCorners } from '../../domain/geometry/polyline';
 import { distanceBetweenPoints } from '../../domain/geometry/point';
 import type { Point2d } from '../../domain/geometry/types';
 import { isDarkCanvas } from '../../domain/color/adaptiveColor';
 import { LABEL_WRAP_WIDTH, connectorLabelOnCanvas } from '../../domain/connectors/labelStyle';
 import { projectConnectors } from '../../domain/connectors/routeProjection';
+import { cleanConnectorPath, drawnConnectorPath } from '../../domain/connectors/sketchConnector';
 import { connectorMarkerShapes, markerOutward } from '../../domain/connectors/markers';
 import type {
   ConnectorMarkerGlyph,
@@ -239,17 +239,14 @@ export class PixiConnectorRenderer {
     this.widestLabel = 0;
     this.smallestLabelFont = Number.POSITIVE_INFINITY;
     for (const connector of connectors) {
-      const hasCurve = connector.commands.some((command) => command.kind === 'cubic');
-      // Beziers sample their own curve; everything else gets arc-sampled
-      // corners so solid and dashed walkers share one path.
-      const samples = hasCurve
-        ? connector.samples
-        : roundPolylineCorners(connector.samples, connector.presentation.cornerRadius);
+      // Markers and labels sit on the true line; only the stroked body is drawn by hand.
+      const samples = cleanConnectorPath(connector);
+      const body = drawnConnectorPath(connector);
       const { presentation } = connector;
       if (presentation.stroke.dash.length > 0) {
-        drawDashedPath(this.paths, samples, presentation.stroke);
+        drawDashedPath(this.paths, body, presentation.stroke);
       } else {
-        drawSolidPath(this.paths, samples, presentation.stroke);
+        drawSolidPath(this.paths, body, presentation.stroke);
       }
       const first = samples[0];
       const last = samples.at(-1);

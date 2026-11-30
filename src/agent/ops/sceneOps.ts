@@ -62,7 +62,7 @@ export const moveNodes = defineOp({
 export const styleNodes = defineOp({
   name: 'style',
   title: 'Style shapes',
-  description: 'Set fill, stroke, stroke width, dash, opacity or text colour on nodes, or move the icon on icon cards (iconPlacement). Pass at least one property. One undo step. '
+  description: 'Set fill, fill pattern (fillStyle), hand-drawn outline (roughness), stroke, stroke width, dash, opacity or text colour on nodes, or move the icon on icon cards (iconPlacement). Pass at least one property. One undo step. '
     + 'A diagram regenerated from text drops these unless its DSL carries them (get_diagram lists them as canvasEdits).',
   schema: z.object({
     ids: nodeIds('Node ids to restyle (get_document lists them).'),
@@ -70,6 +70,8 @@ export const styleNodes = defineOp({
     stroke: hex().optional(),
     strokeWidth: z.number().min(0).max(32).optional(),
     strokeStyle: z.enum(['solid', 'dashed', 'dotted']).optional(),
+    fillStyle: z.enum(['solid', 'hachure', 'cross-hatch']).optional().describe('How the fill is drawn: flat (solid), or as diagonal hatch lines. Basic shapes only.'),
+    roughness: z.union([z.literal(0), z.literal(1), z.literal(2)]).optional().describe('0 crisp outline, 1 sketchy, 2 rough, like a hand-drawn one. Basic shapes only.'),
     opacity: z.number().min(0).max(1).optional(),
     textColor: hex().optional(),
     iconPlacement: z.enum(['top', 'left']).optional().describe('Icon cards only: the icon above its caption (top) or left of its text (left). It resizes the card, so pass it on its own.'),

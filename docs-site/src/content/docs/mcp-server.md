@@ -166,7 +166,7 @@ Move shapes — mirrors **Move / nudge shapes** in a canvas gesture; changes the
 
 ### `style`
 
-Style shapes — mirrors **Fill / stroke / width / dash / opacity** in the context bar; changes the diagram (one undo step in live mode).
+Style shapes — mirrors **Fill / pattern / stroke / width / dash / sketch / opacity** in the context bar; changes the diagram (one undo step in live mode).
 
 | Argument | Type |
 | --- | --- |
@@ -175,6 +175,8 @@ Style shapes — mirrors **Fill / stroke / width / dash / opacity** in the conte
 | `stroke` | string *(optional)* |
 | `strokeWidth` | number *(optional)* |
 | `strokeStyle` | `solid` \| `dashed` \| `dotted` *(optional)* |
+| `fillStyle` | `solid` \| `hachure` \| `cross-hatch` *(optional)*: flat fill, or diagonal hatch lines (basic shapes) |
+| `roughness` | `0` \| `1` \| `2` *(optional)*: crisp, sketchy or rough hand-drawn outline (basic shapes) |
 | `opacity` | number *(optional)* |
 | `textColor` | string *(optional)* |
 | `iconPlacement` | `top` \| `left` *(optional)* |

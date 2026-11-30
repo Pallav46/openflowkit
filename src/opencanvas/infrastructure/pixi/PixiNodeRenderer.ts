@@ -22,6 +22,8 @@ import { PixiWireframeNodeRenderer } from './PixiWireframeNodeRenderer';
 import { PixiWidgetNodeRenderer } from './PixiWidgetNodeRenderer';
 import { PixiChartNodeRenderer } from './PixiChartNodeRenderer';
 import { drawPixiNodeOutline } from './pixiNodeOutline';
+import { drawPixiSketch } from './pixiSketch';
+import { sketchShape } from '../../domain/nodes/sketchShape';
 import type { PixiNodeDebugRecord } from './pixiNodeDebug';
 import { isBackdropNode, isContainerNodeKind } from '../../domain/nodes/containerNodePresentation';
 import { isSequenceParticipant } from './sequenceNodeVisual';
@@ -242,17 +244,28 @@ export class PixiNodeRenderer {
           { ...matrix, tx: matrix.tx + 2, ty: matrix.ty + 4 }, customPath, style.cornerRadius);
         target.fill({ color: 0x0f172a, alpha: 0.12 * alpha });
       }
-      drawPixiNodeOutline(target, renderedShape, node.size, matrix, customPath, style.cornerRadius);
-      target.fill({ color: fill, alpha: alpha * fillPaint.alpha });
-      if (style.strokeWidth > 0 && style.dash.length) {
-        const outline = basicNodeOutlinePoints(renderedShape, node.size, customPath, style.cornerRadius)
-          .map((point) => applyMatrixToPoint(matrix, point));
-        drawDashedPath(target, [...outline, outline[0]], {
-          color: `#${stroke.toString(16).padStart(6, '0')}`, width: style.strokeWidth,
-          opacity: alpha * strokePaint.alpha, dash: style.dash,
+      // ponytail: the sketch look (wobble, hatch) draws for basic shapes only, and not on a huge page or in the
+      // overview, where nobody can see it — upgrade by calling drawPixiSketch from the other node renderers.
+      const sketch = visual && detailLevel !== 'overview' && page.nodes.length <= DETAILED_OUTLINE_NODE_LIMIT
+        ? sketchShape(basicNodeOutlinePoints(renderedShape, node.size, customPath, style.cornerRadius), style, node.id)
+        : null;
+      if (sketch) {
+        drawPixiSketch(target, sketch, style, matrix, {
+          fill, fillAlpha: alpha * fillPaint.alpha, stroke, strokeAlpha: alpha * strokePaint.alpha, alpha,
         });
-      } else if (style.strokeWidth > 0) {
-        target.stroke({ color: stroke, width: style.strokeWidth, alpha: alpha * strokePaint.alpha });
+      } else {
+        drawPixiNodeOutline(target, renderedShape, node.size, matrix, customPath, style.cornerRadius);
+        target.fill({ color: fill, alpha: alpha * fillPaint.alpha });
+        if (style.strokeWidth > 0 && style.dash.length) {
+          const outline = basicNodeOutlinePoints(renderedShape, node.size, customPath, style.cornerRadius)
+            .map((point) => applyMatrixToPoint(matrix, point));
+          drawDashedPath(target, [...outline, outline[0]], {
+            color: `#${stroke.toString(16).padStart(6, '0')}`, width: style.strokeWidth,
+            opacity: alpha * strokePaint.alpha, dash: style.dash,
+          });
+        } else if (style.strokeWidth > 0) {
+          target.stroke({ color: stroke, width: style.strokeWidth, alpha: alpha * strokePaint.alpha });
+        }
       }
       // Inner lines (venn lens, target rings, note fold) ride the same stroke.
       if (detailLevel !== 'overview' && style.strokeWidth > 0) {

@@ -29,7 +29,7 @@ smoke the MCP Worker, push `mcp-vX.Y.Z` (registry), then the app tag `vX.Y.Z` (i
 
 ## Known ceilings (`// ponytail:` in code)
 - Whole SVG re-emitted per export; GIF 256 colours ≤ 20 fps; headless layout 1000 shapes / 400 connections.
-- Translucent `#rrggbbaa` fills count as opaque for label ink; off-screen comment pins are culled (out of Tab order).
+- Translucent `#rrggbbaa` fills count as opaque for label ink; off-screen comment pins are culled (out of Tab order). Hatch/sketch (`fillStyle`, `roughness`): basic shapes and arrows only, no DSL word, no agent op for arrows.
 
 ## Next
 - Small follow-ups from the 11-07 review: the code panel's palette picker ignores an `appearance:` line in the text;

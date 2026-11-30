@@ -154,6 +154,26 @@ views { view context of Shop; view container of Shop }
       expect.arrayContaining([expect.stringContaining('opacity is not in the language')]));
   });
 
+  it('styles a shape with a fill pattern and a rough outline in one undo step, and reports them as not in the language', async () => {
+    const run = await host();
+    await run.run('create_diagram', { dsl: FLOW });
+    const [id] = run.dataIds();
+    const styled = await run.run('style', { ids: [id!], fillStyle: 'cross-hatch', roughness: 2 });
+    expect(styled.output).toEqual({ ids: [id] });
+    expect(run.page().nodes.find((node) => node.id === id)!.appearance).toMatchObject({ fillStyle: 'cross-hatch', roughness: 2 });
+
+    const read = await run.run('get_diagram', { frameId: run.frame().id });
+    expect((read.output as { losses: readonly string[] }).losses).toEqual(
+      expect.arrayContaining([expect.stringContaining('hand-drawn style (fillStyle, roughness) is not in the language')]));
+
+    const page = run.page();
+    const { serializeLosses } = await import('../../dsl/losses');
+    expect(serializeLosses({ frame: run.frame(), nodes: [], groups: [], connectors: [{ ...page.connectors[0]!, appearance: { roughness: 2 } }] } as never))
+      .toEqual(['connector 1: hand-drawn style (roughness) is not in the language']);
+    await expect(run.run('style', { ids: [id!], roughness: 5 as never })).rejects.toThrow();
+    await expect(run.run('style', { ids: [id!], fillStyle: 'zigzag' as never })).rejects.toThrow();
+  });
+
   // U3 2026-10-11: style → move → get_diagram said `losses: []` and update_diagram then dropped the fill
   // and the move without a word. Regenerate still replaces canvas edits (as the code panel's does, under its
   // "Canvas edited" banner); the agent is now told which ones, before and after.

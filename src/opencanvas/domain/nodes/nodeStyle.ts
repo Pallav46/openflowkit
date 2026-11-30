@@ -11,6 +11,7 @@ import { widgetLabelBox } from './widgetNodePresentation';
 import { framePresetOf } from './framePreset';
 import { DRAWN_SHAPE_FILL } from './shapeNode';
 import { mixHex, normalizeHex, readableTextOn } from '../../../lib/colorUtils';
+import type { FillPattern, Roughness } from './sketchGeometry';
 
 // Every visible property of a node, resolved from flat `appearance` keys
 // with legacy `content.*` palette/typography keys as fallbacks. Renderers, the
@@ -37,6 +38,10 @@ export interface NodeStyle {
   readonly strokeStyle: NodeStrokeStyle;
   readonly dash: readonly number[];
   readonly cornerRadius: number;
+  /** 'solid' paints the fill flat; the others draw it as hatch lines in the fill's own ink. */
+  readonly fillStyle: FillPattern;
+  /** 0 is the crisp outline; 1 and 2 wobble it like a hand-drawn one. */
+  readonly roughness: Roughness;
   readonly opacity: number;
   readonly shadow: boolean;
   readonly textColor: string;
@@ -256,6 +261,8 @@ function computeNodeStyle(node: SceneNode, canvasColor?: string): NodeStyle {
     strokeStyle: stroke.style,
     dash: strokeWidth > 0 ? stroke.dash : [],
     cornerRadius: clampNumber(a.cornerRadius, STYLE_LIMITS.cornerRadius, defaults.cornerRadius),
+    fillStyle: oneOf<FillPattern>(a.fillStyle, ['solid', 'hachure', 'cross-hatch'], 'solid'),
+    roughness: oneOf<Roughness>(a.roughness, [0, 1, 2], 0),
     opacity,
     shadow: a.shadow === true,
     textColor,

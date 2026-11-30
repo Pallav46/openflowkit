@@ -2,6 +2,7 @@ import type { SetConnectorCommand } from './types';
 import type { ConnectorRouteKind, ScenePage } from '../document/types';
 import type { JsonObject, JsonValue } from '../document/json';
 import { areStructurallyEqual } from './equality';
+import type { Roughness } from '../nodes/sketchGeometry';
 
 export type ConnectorMarkerEnd = 'none' | 'arrow' | 'dot' | 'cross' | 'diamond';
 export type ConnectorDashStyle = 'solid' | 'dashed' | 'dotted';
@@ -12,6 +13,8 @@ export interface ConnectorStylePatch {
   readonly opacity?: number;
   readonly dash?: ConnectorDashStyle;
   readonly cornerRadius?: number;
+  /** 0 crisp, 1 sketchy, 2 rough: the line drawn as if by hand. */
+  readonly roughness?: Roughness;
   readonly markerStart?: ConnectorMarkerEnd;
   readonly markerEnd?: ConnectorMarkerEnd;
   /** Path shape; switching away from polyline drops manual bends. */
@@ -40,6 +43,7 @@ export function connectorAppearanceWithPatch(base: JsonObject, patch: ConnectorS
   if (patch.strokeWidth !== undefined) appearance.strokeWidth = patch.strokeWidth;
   if (patch.opacity !== undefined) appearance.opacity = patch.opacity;
   if (patch.cornerRadius !== undefined) appearance.cornerRadius = patch.cornerRadius;
+  if (patch.roughness !== undefined) appearance.roughness = patch.roughness;
   if (patch.dash !== undefined) {
     if (patch.dash === 'solid') {
       delete appearance.dashPattern;

@@ -161,6 +161,21 @@ describe('resolveNodeStyle', () => {
     expect(style.fontWeight).toBe(600);
   });
 
+  it('is a flat, crisp shape until fillStyle and roughness are set', () => {
+    expect(resolveNodeStyle(node({}))).toMatchObject({ fillStyle: 'solid', roughness: 0 });
+    expect(resolveNodeStyle(node({ appearance: { fillStyle: 'cross-hatch', roughness: 2 } })))
+      .toMatchObject({ fillStyle: 'cross-hatch', roughness: 2 });
+    expect(resolveNodeStyle(node({ appearance: { fillStyle: 'hachure', roughness: 1 } })))
+      .toMatchObject({ fillStyle: 'hachure', roughness: 1 });
+  });
+
+  it('ignores a malformed fillStyle or roughness', () => {
+    expect(resolveNodeStyle(node({ appearance: { fillStyle: 'zigzag', roughness: 7 } })))
+      .toMatchObject({ fillStyle: 'solid', roughness: 0 });
+    expect(resolveNodeStyle(node({ appearance: { fillStyle: 3, roughness: '2' } })))
+      .toMatchObject({ fillStyle: 'solid', roughness: 0 });
+  });
+
   it('reads legacy text-node content keys', () => {
     const style = resolveNodeStyle(node({ kind: 'text', content: {
       label: 'T', fontSize: 'large', fontFamily: 'inter', fontWeight: '700', fontStyle: 'italic',

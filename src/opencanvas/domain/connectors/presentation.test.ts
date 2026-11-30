@@ -23,6 +23,14 @@ describe('connector presentation', () => {
     expect(edge({ markerEnd: 'dot' }).targetMarkers).toEqual(['circle']);
   });
 
+  it('is crisp until roughness is set, and ignores a value it does not have', () => {
+    expect(edge({}).roughness).toBe(0);
+    expect(edge({ roughness: 1 }).roughness).toBe(1);
+    expect(edge({ roughness: 2 }).roughness).toBe(2);
+    expect(edge({ roughness: 5 }).roughness).toBe(0);
+    expect(edge({ roughness: '2' }).roughness).toBe(0);
+  });
+
   it('resolves stroke color, width, and dash', () => {
     const plain = edge({});
     expect(plain.stroke.color).toBe('#64748b');

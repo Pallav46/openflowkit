@@ -110,6 +110,8 @@ const ASSISTANT_TOOLS: readonly AiTool[] = [
       properties: {
         ids: IDS_PARAM, fill: HEX, stroke: HEX, text_color: HEX,
         stroke_style: { type: 'string', enum: ['solid', 'dashed', 'dotted'] },
+        fill_style: { type: 'string', enum: ['solid', 'hachure', 'cross-hatch'], description: 'Flat fill, or diagonal hatch lines.' },
+        roughness: { type: 'number', enum: [0, 1, 2], description: '0 crisp, 1 sketchy, 2 rough outline.' },
       },
       required: ['ids'],
     },
@@ -303,7 +305,8 @@ export function assistantToolkit(context: AssistantToolContext): AssistantToolki
       case 'move_shapes':
         return queueOp(moveNodes, { ids: input.ids, delta: { x: Number(input.dx) || 0, y: Number(input.dy) || 0 } }, 'Move');
       case 'style_shapes': {
-        const patch = { fill: input.fill, stroke: input.stroke, textColor: input.text_color, strokeStyle: input.stroke_style };
+        const patch = { fill: input.fill, stroke: input.stroke, textColor: input.text_color, strokeStyle: input.stroke_style,
+          fillStyle: input.fill_style, roughness: input.roughness };
         return queueOp(styleNodes, { ids: input.ids, ...Object.fromEntries(Object.entries(patch).filter(([, value]) => value !== undefined)) }, 'Style');
       }
       case 'delete_shapes':

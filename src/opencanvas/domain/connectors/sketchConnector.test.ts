@@ -55,6 +55,12 @@ describe('roughConnectorPath', () => {
     expect(polylineLength(rough)).toBeLessThan(215);
   });
 
+  it('produces the same continuous line when a route repeats waypoints', () => {
+    const [start, corner, turn, end] = elbow;
+    const repeated = [start!, start!, corner!, corner!, turn!, end!, end!];
+    expect(roughConnectorPath(repeated, 2, 7)).toEqual(roughConnectorPath(elbow, 2, 7));
+  });
+
   it('leaves a very short path alone', () => {
     const stub = [{ x: 0, y: 0 }, { x: 4, y: 0 }];
     expect(roughConnectorPath(stub, 2, 1)).toEqual(stub);

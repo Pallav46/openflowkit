@@ -176,13 +176,15 @@ describe('frame draw list', () => {
     expect(texts(ops)[0]).toMatchObject({ text: 'POST', fontSize: 12, color: '#334155', baseline: 'middle' });
   });
 
-  it('carries the pulse phase as a travelling dash', () => {
+  it.each([0, 2])('carries the pulse phase as a travelling dash at roughness %i', (roughness) => {
     const a = createTestNode('a', { transform: { ...createTestNode('x').transform, translation: { x: 0, y: 0 } } });
     const b = createTestNode('b', { transform: { ...createTestNode('x').transform, translation: { x: 0, y: 200 } } });
-    const edge = createTestConnector('a->b', 'a', 'b');
+    const edge = createTestConnector('a->b', 'a', 'b', { appearance: { roughness, dashPattern: 'dashed' } });
     const ops = frameDrawList(pageOf({ nodes: [a, b], connectors: [edge] }),
-      frameOf({}, { 'a->b': { opacity: 1, scale: 1, drawProgress: 1, pulsePhase: 0.5 } }), 'light', VIEW_BOX);
+      frameOf({}, { 'a->b': { opacity: 1, scale: 1, drawProgress: 0.25, pulsePhase: 0.5 } }), 'light', VIEW_BOX);
     const [path] = paths(ops);
+    expect(path!.commands.filter(({ kind }) => kind === 'move')).toHaveLength(1);
+    expect(path!.commands.length > 2).toBe(roughness > 0);
     // Pixels, not a fraction of the path: every connector's light is the same size and speed.
     expect(path!.dash).toEqual([8, 6]);
     expect(path!.dashOffset).toBeCloseTo(-21);

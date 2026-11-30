@@ -136,6 +136,20 @@ describe('hatchSegments', () => {
     }
   });
 
+  it('splits a hatch line into both arms of a U without bridging the opening', () => {
+    // Rotate the U by 45° to make a hatch row cut straight across both arms.
+    const outline = [[0, 0], [60, 0], [60, 60], [40, 60], [40, 20], [20, 20], [20, 60], [0, 60]]
+      .map(([x, y]) => ({ x: x! - y!, y: x! + y! }));
+    const acrossOpening = hatchSegments(outline, 'hachure', 10 * Math.SQRT2)
+      .filter(([from, to]) => [from, to].every(({ x, y }) => Math.abs((y - x) / 2 - 35) < 1e-6))
+      .map((segment) => segment.map(({ x, y }) => (x + y) / 2));
+
+    expect(acrossOpening).toHaveLength(2);
+    const intervals = acrossOpening.map(([start, end]) => [Math.min(start!, end!), Math.max(start!, end!)]).sort((a, b) => a[0]! - b[0]!);
+    expect(intervals[0]).toEqual([expect.closeTo(0), expect.closeTo(20)]);
+    expect(intervals[1]).toEqual([expect.closeTo(40), expect.closeTo(60)]);
+  });
+
   it('is empty for an outline with no area and a gap that is not positive', () => {
     expect(hatchSegments([{ x: 0, y: 0 }, { x: 10, y: 0 }], 'hachure', 8)).toEqual([]);
     expect(hatchSegments(square, 'hachure', 0)).toEqual([]);

@@ -65,6 +65,11 @@ describe('Pixi node renderer', () => {
     expect(paintOf({ roughness: 2 }).map((step) => step.action)).toEqual(['fill', 'stroke']);
   });
 
+  it('paints the hatch when a rough shape has no outline width', () => {
+    const paint = paintOf({ fillStyle: 'hachure', roughness: 2, strokeWidth: 0 });
+    expect(paint).toEqual([{ action: 'stroke', width: 1.25, color: expect.any(Number) }]);
+  });
+
   it('keeps a shape too small to hatch flat-filled', () => {
     expect(paintOf({ fillStyle: 'hachure' }, { width: 8, height: 8 }).map((step) => step.action)).toEqual(['fill', 'stroke']);
   });
